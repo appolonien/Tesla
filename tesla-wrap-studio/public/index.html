@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tesla Wrap Studio — Model 3 (2021)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">T</div>
+      <div>
+        <div class="brand-title">Tesla Wrap Studio</div>
+        <div class="brand-sub">Atelier de personnalisation visuelle • Gabarit officiel</div>
+      </div>
+      <div class="model-pill" id="modelPill">
+        <span class="model-dot"></span>
+        <span id="modelLabel">Model 3 (2021) • 1024×1024 px</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <input
+        type="text"
+        id="wrapNameInput"
+        class="wrap-name-input"
+        value="Mon_Wrap_Model3"
+        maxlength="40"
+        placeholder="Nom du wrap (max 30 car.)"
+        title="Nom du fichier final (caractères alphanumériques, espaces, - et _)"
+      />
+      <button class="btn" id="resetBtn" title="Revenir à une carrosserie vierge">↺ Réinitialiser</button>
+      <button class="btn btn-primary" id="exportBtn">⬇ Exporter pour ma Tesla</button>
+    </div>
+  </header>
+
+  <main class="studio-grid">
+    <!-- PANNEAU GAUCHE : Calques, Peinture, Images -->
+    <aside class="panel">
+      <!-- Système de calques -->
+      <section class="section-card">
+        <div class="section-title">
+          <span>Calques & Guide officiel</span>
+        </div>
+
+        <div class="layer-item">
+          <span class="layer-name">🚗 Carrosserie (Peinture & Dégradés)</span>
+          <input type="checkbox" id="toggleBodyLayer" checked title="Afficher/Masquer" />
+        </div>
+        <div class="layer-item">
+          <span class="layer-name">🖼️ Stickers, Logos & Textures</span>
+          <input type="checkbox" id="toggleImagesLayer" checked title="Afficher/Masquer" />
+        </div>
+        <div class="layer-item">
+          <span class="layer-name">🚫 Zones non modifiables (Vitres/Hors-zone)</span>
+          <input type="checkbox" id="toggleNonEditable" checked title="Surligner les zones protégées" />
+        </div>
+
+        <div class="range-row">
+          <div class="range-label">
+            <span>Opacité du guide de découpe</span>
+            <strong id="guideOpacityVal">65%</strong>
+          </div>
+          <input type="range" id="guideOpacityRange" min="0" max="100" value="65" />
+        </div>
+      </section>
+
+      <!-- Peinture & Finition -->
+      <section class="section-card">
+        <div class="section-title">
+          <span>Peinture & Finition</span>
+        </div>
+
+        <div class="pill-group" id="paintModeGroup">
+          <button class="pill-btn active" data-mode="solid">Couleur unie</button>
+          <button class="pill-btn" data-mode="gradient">Dégradé</button>
+        </div>
+
+        <div class="pill-group cols-4" id="finishGroup">
+          <button class="pill-btn" data-finish="matte">Mat</button>
+          <button class="pill-btn" data-finish="satin">Satiné</button>
+          <button class="pill-btn active" data-finish="gloss">Brillant</button>
+          <button class="pill-btn" data-finish="metallic">Métallisé</button>
+        </div>
+
+        <div class="color-row" id="colorStopsContainer"></div>
+
+        <div id="gradientControls" class="hidden">
+          <div class="color-row" style="margin-bottom: 6px;">
+            <button class="btn btn-sm" id="addStopBtn">+ Ajouter une couleur</button>
+          </div>
+          <div class="range-row">
+            <div class="range-label">
+              <span>Angle du dégradé</span>
+              <strong id="gradientAngleVal">135°</strong>
+            </div>
+            <input type="range" id="gradientAngleRange" min="0" max="360" value="135" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Import Images & Logos -->
+      <section class="section-card">
+        <div class="section-title">
+          <span>Images, Logos & Textures</span>
+          <label class="btn btn-sm btn-accent" style="cursor:pointer;">
+            + Importer
+            <input type="file" id="imageUploadInput" accept="image/*" hidden />
+          </label>
+        </div>
+
+        <div id="imageLayersList" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:12px;color:var(--text-muted);">Aucune image importée. Ajoutez un logo, motif ou texture IA.</div>
+        </div>
+
+        <div id="selectedImageControls" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
+          <div class="range-row">
+            <div class="range-label"><span>Taille</span><strong id="imgScaleVal">40%</strong></div>
+            <input type="range" id="imgScaleRange" min="5" max="180" value="40" />
+          </div>
+          <div class="range-row">
+            <div class="range-label"><span>Rotation</span><strong id="imgRotVal">0°</strong></div>
+            <input type="range" id="imgRotRange" min="-180" max="180" value="0" />
+          </div>
+          <div class="pill-group">
+            <button class="pill-btn" id="flipHBtn">⇄ Symétrie H</button>
+            <button class="pill-btn" id="flipVBtn">⇅ Symétrie V</button>
+          </div>
+          <button class="btn btn-sm btn-accent" id="mirrorSideBtn">🪞 Miroir Gauche / Droite</button>
+          <div style="font-size:11px;color:var(--text-muted);">Astuce : glissez directement l'image sur le gabarit 2D pour la déplacer.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ZONE CENTRALE : Gabarit 2D + Aperçu 3D -->
+    <section class="workspace">
+      <div class="view-tabs">
+        <div class="tab-group" id="viewModeGroup">
+          <button class="pill-btn active" data-view="split">Vue Mixte (2D + 3D)</button>
+          <button class="pill-btn" data-view="2d">Éditeur 2D</button>
+          <button class="pill-btn" data-view="3d">Aperçu 3D</button>
+        </div>
+        <div class="tab-group">
+          <button class="btn btn-sm" id="cam34Btn">3/4 Avant</button>
+          <button class="btn btn-sm" id="camTopBtn">Vue Dessus</button>
+          <button class="btn btn-sm" id="camSideBtn">Profil</button>
+          <button class="btn btn-sm btn-accent" id="autoRotateBtn">⟳ Rotation: ON</button>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvasStage">
+        <div class="stage-card" id="stage2dCard">
+          <div class="stage-header">
+            <span>Gabarit UV officiel • Model 3 (1024×1024)</span>
+            <span id="cursorHint">Masque carrosserie actif</span>
+          </div>
+          <div class="uv-wrapper">
+            <canvas id="uvCanvas" width="1024" height="1024"></canvas>
+          </div>
+        </div>
+
+        <div class="stage-card" id="stage3dCard">
+          <div class="stage-header">
+            <span>Prévisualisation 3D Temps Réel</span>
+            <span id="status3d">Initialisation 3D...</span>
+          </div>
+          <div id="preview3dContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANNEAU DROIT : Inspiration & Exemples officiels -->
+    <aside class="panel panel-right">
+      <section class="section-card">
+        <div class="section-title">
+          <span>Direction Artistique & Idées</span>
+        </div>
+        <div class="universe-tabs" id="universeTabs"></div>
+        <div id="ideasContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-title">
+          <span>Exemples officiels Tesla</span>
+          <span style="font-size:10px;font-weight:400;">Cliquer pour charger</span>
+        </div>
+        <div class="examples-grid" id="examplesGrid"></div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- MODAL EXPORT TESLA -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="font-size:18px;">✅ Wrap prêt pour votre Tesla Model 3</h2>
+        <button class="icon-btn" id="closeModalBtn" style="font-size:18px;">✕</button>
+      </div>
+
+      <div class="check-list" id="complianceChecks"></div>
+
+      <div class="usb-steps">
+        <strong>📋 Checklist d'installation dans votre Tesla :</strong>
+        <ol>
+          <li><strong>Clé USB</strong> : Formatez votre clé en <strong>exFAT</strong>, <strong>FAT32</strong> (Windows) ou <strong>MS-DOS FAT</strong> (Mac). <em>(NTFS non compatible, aucune mise à jour de carte/firmware sur la clé)</em>.</li>
+          <li><strong>Dossier</strong> : Créez un dossier nommé exactement <code>Wraps</code> à la racine de la clé USB et copiez-y le fichier <code>.png</code> généré.</li>
+          <li><strong>Alternative App Mobile</strong> : Dans l'application Tesla (v4.59.0+), allez dans <em>Créations → Wrap → Importer</em>.</li>
+          <li><strong>Activation à bord</strong> : Sur l'écran de votre Model 3, ouvrez <strong>Boîte à jouets → Atelier de peinture → onglet Wraps</strong> et sélectionnez votre création !</li>
+        </ol>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="btn" id="closeModalBtn2">Fermer</button>
+        <a class="btn btn-primary" id="downloadPngLink" download>⬇ Télécharger le PNG</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
