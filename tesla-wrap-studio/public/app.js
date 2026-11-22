@@ -1,4 +1,9 @@
-import { INSPIRATION_UNIVERSES } from "/inspiration.js";
+import {
+  INSPIRATION_UNIVERSES,
+  PROCEDURAL_STAMPS,
+  generateProceduralArtwork,
+  generateProceduralStamp
+} from "/inspiration.js";
 import { Tesla3DPreview } from "/preview3d.js";
 
 const SIZE = 1024;
@@ -49,6 +54,7 @@ async function init() {
 
   document.getElementById("modelLabel").textContent = `${modelInfo.label} • ${modelInfo.width}×${modelInfo.height} px`;
   renderExamples(modelInfo.examples || []);
+  renderStamps();
   renderInspiration();
   renderColorStops();
   bindEvents();
@@ -323,6 +329,38 @@ function renderImageLayersList() {
     document.getElementById("imgRotVal").textContent = `${sel.rotation}°`;
   } else {
     controls.classList.add("hidden");
+  }
+}
+
+function renderStamps() {
+  const grid = document.getElementById("stampsGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  for (const st of PROCEDURAL_STAMPS) {
+    const btn = document.createElement("button");
+    btn.className = "pill-btn";
+    btn.textContent = st.label;
+    btn.addEventListener("click", () => {
+      const color = document.getElementById("stampColorPicker")?.value || st.color;
+      const stampCanvas = generateProceduralStamp(st.id, color);
+      const layer = {
+        id: Date.now() + Math.random(),
+        name: st.label,
+        img: stampCanvas,
+        x: SIZE / 2,
+        y: SIZE * 0.28, // Default on hood so it's immediately visible in 3D!
+        scale: 0.48,
+        rotation: 0,
+        flipH: false,
+        flipV: false,
+        visible: true
+      };
+      state.imageLayers.push(layer);
+      state.selectedLayerId = layer.id;
+      renderImageLayersList();
+      renderAll();
+    });
+    grid.appendChild(btn);
   }
 }
 
@@ -637,6 +675,7 @@ function bindEvents() {
 
   // 3D Camera Presets
   document.getElementById("cam34Btn").addEventListener("click", () => preview3d?.setCameraPreset("34"));
+  document.getElementById("camRearBtn").addEventListener("click", () => preview3d?.setCameraPreset("rear"));
   document.getElementById("camTopBtn").addEventListener("click", () => preview3d?.setCameraPreset("top"));
   document.getElementById("camSideBtn").addEventListener("click", () => preview3d?.setCameraPreset("side"));
 
