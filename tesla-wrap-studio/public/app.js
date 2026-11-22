@@ -32,6 +32,11 @@ exportCanvas.width = SIZE;
 exportCanvas.height = SIZE;
 const exportCtx = exportCanvas.getContext("2d");
 
+const texture3dCanvas = document.createElement("canvas");
+texture3dCanvas.width = SIZE;
+texture3dCanvas.height = SIZE;
+const texture3dCtx = texture3dCanvas.getContext("2d");
+
 const maskCanvas = document.createElement("canvas");
 maskCanvas.width = SIZE;
 maskCanvas.height = SIZE;
@@ -66,7 +71,7 @@ async function init() {
   const container3d = document.getElementById("preview3dContainer");
   const status3d = document.getElementById("status3d");
   preview3d = new Tesla3DPreview(container3d, status3d);
-  await preview3d.init(exportCanvas);
+  await preview3d.init(texture3dCanvas);
   preview3d.setFinish(state.finish);
 }
 
@@ -167,6 +172,11 @@ function renderExportLayer() {
       exportCtx.restore();
     }
   }
+
+  // Copy full-bleed artwork for 3D preview (no black transparent seam artifacts)
+  texture3dCtx.fillStyle = state.colors[0] || "#1e3a8a";
+  texture3dCtx.fillRect(0, 0, SIZE, SIZE);
+  texture3dCtx.drawImage(exportCanvas, 0, 0);
 
   // Strict clip to official Tesla bodywork UV mask
   if (templateLoaded) {
@@ -413,6 +423,26 @@ function renderInspiration() {
       state.colors = [...idea.colors];
       state.gradientAngle = idea.angle ?? 135;
 
+      // Replace previous AI procedural pattern layer with new generated artwork
+      state.imageLayers = state.imageLayers.filter((l) => !l.isAiPattern);
+      if (idea.patternType) {
+        const artCanvas = generateProceduralArtwork(idea.patternType, idea.colors, SIZE);
+        const layer = {
+          id: Date.now() + Math.random(),
+          name: `✨ Motif : ${idea.title}`,
+          img: artCanvas,
+          x: SIZE / 2,
+          y: SIZE / 2,
+          scale: 1,
+          rotation: 0,
+          flipH: false,
+          flipV: false,
+          visible: true,
+          isAiPattern: true
+        };
+        state.imageLayers.unshift(layer);
+      }
+
       // Update UI buttons
       document.querySelectorAll("#paintModeGroup .pill-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.mode === state.paintMode);
@@ -425,6 +455,7 @@ function renderInspiration() {
 
       if (preview3d) preview3d.setFinish(state.finish);
       renderColorStops();
+      renderImageLayersList();
       renderAll();
     });
 
