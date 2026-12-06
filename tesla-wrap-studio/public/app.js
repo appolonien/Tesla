@@ -78,7 +78,10 @@ async function init() {
 function loadOfficialTemplate(url) {
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (!url.startsWith("data:")) {
+      img.crossOrigin = "anonymous";
+    }
+    img.onerror = () => resolve();
     img.onload = () => {
       // Build bodywork mask (alpha > 10) and cutting guide (dark outline pixels)
       const temp = document.createElement("canvas");

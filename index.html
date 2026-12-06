@@ -857,7 +857,8 @@ input[type="range"] {
     </div>
   </div>
 
-  <script type="module">
+  <script>
+(() => {
 // Module d'inspiration & générateur procédural d'effets, formes et textures IA
 
 const INSPIRATION_UNIVERSES = [
@@ -1594,7 +1595,7 @@ class Tesla3DPreview {
     const candidateUrls = [
       "./assets/tesla_model_3.glb",
       "/assets/tesla_model_3.glb",
-      "https://raw.githubusercontent.com/appolonien/Tesla/main/assets/tesla_model_3.glb",
+      "https://cdn.jsdelivr.net/gh/Threep79/tesla-model-3-2020-3d@main/public/models/tesla_model_3_2020.glb",
       "https://raw.githubusercontent.com/Threep79/tesla-model-3-2020-3d/main/public/models/tesla_model_3_2020.glb"
     ];
 
@@ -1802,7 +1803,10 @@ async function init() {
 function loadOfficialTemplate(url) {
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (!url.startsWith("data:")) {
+      img.crossOrigin = "anonymous";
+    }
+    img.onerror = () => resolve();
     img.onload = () => {
       // Build bodywork mask (alpha > 10) and cutting guide (dark outline pixels)
       const temp = document.createElement("canvas");
@@ -2684,6 +2688,7 @@ async function exportForTesla() {
 
 init();
 
+})();
 </script>
 </body>
 </html>

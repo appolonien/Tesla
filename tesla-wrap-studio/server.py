@@ -115,7 +115,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
             return
 
         if path == "/assets/template.png":
-            return self._serve_file(CUSTOM_WRAPS_DIR / DEFAULT_MODEL / "template.png", "image/png")
+            tpl = CUSTOM_WRAPS_DIR / DEFAULT_MODEL / "template.png"
+            if not tpl.is_file():
+                tpl = REPO_ROOT / "assets" / "template.png"
+            return self._serve_file(tpl, "image/png")
 
         if path == "/assets/vehicle_image.png":
             return self._serve_file(CUSTOM_WRAPS_DIR / DEFAULT_MODEL / "vehicle_image.png", "image/png")

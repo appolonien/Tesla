@@ -251,7 +251,7 @@ export class Tesla3DPreview {
     const candidateUrls = [
       "./assets/tesla_model_3.glb",
       "/assets/tesla_model_3.glb",
-      "https://raw.githubusercontent.com/appolonien/Tesla/main/assets/tesla_model_3.glb",
+      "https://cdn.jsdelivr.net/gh/Threep79/tesla-model-3-2020-3d@main/public/models/tesla_model_3_2020.glb",
       "https://raw.githubusercontent.com/Threep79/tesla-model-3-2020-3d/main/public/models/tesla_model_3_2020.glb"
     ];
 
