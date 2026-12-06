@@ -115,9 +115,26 @@
         </div>
 
         <div id="selectedImageControls" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
+          <div style="font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.5px;">🧥 Mode Drap (Continuité sans trous)</div>
+          <div class="pill-group" id="drapeModeGroup">
+            <button class="pill-btn" data-drape="drape-top" title="Continuité Pare-chocs avant ↔ Capot ↔ Coffre">🚗 Capot + Pare-chocs</button>
+            <button class="pill-btn" data-drape="drape-left" title="Image droite & continue sur tout le flanc gauche">⬅️ Flanc Gauche</button>
+            <button class="pill-btn" data-drape="drape-right" title="Image droite & continue sur tout le flanc droit">➡️ Flanc Droit</button>
+            <button class="pill-btn" data-drape="drape-sides" title="Image droite & continue en miroir sur les 2 flancs">🪞 2 Flancs Miroir</button>
+            <button class="pill-btn" data-drape="drape-full" title="Recouvre toute la carrosserie comme un drap continu">🌐 Voiture Complète</button>
+            <button class="pill-btn" data-drape="free" title="Placement libre manuel sur le gabarit UV 2D">✏️ Libre (UV 2D)</button>
+          </div>
           <div class="range-row">
-            <div class="range-label"><span>Taille</span><strong id="imgScaleVal">40%</strong></div>
-            <input type="range" id="imgScaleRange" min="5" max="180" value="40" />
+            <div class="range-label"><span>Taille / Zoom</span><strong id="imgScaleVal">40%</strong></div>
+            <input type="range" id="imgScaleRange" min="5" max="220" value="40" />
+          </div>
+          <div class="range-row">
+            <div class="range-label"><span>Décalage Horizontal</span><strong id="imgOffsetXVal">0</strong></div>
+            <input type="range" id="imgOffsetXRange" min="-400" max="400" value="0" />
+          </div>
+          <div class="range-row">
+            <div class="range-label"><span>Décalage Vertical</span><strong id="imgOffsetYVal">0</strong></div>
+            <input type="range" id="imgOffsetYRange" min="-400" max="400" value="0" />
           </div>
           <div class="range-row">
             <div class="range-label"><span>Rotation</span><strong id="imgRotVal">0°</strong></div>
@@ -127,8 +144,8 @@
             <button class="pill-btn" id="flipHBtn">⇄ Symétrie H</button>
             <button class="pill-btn" id="flipVBtn">⇅ Symétrie V</button>
           </div>
-          <button class="btn btn-sm btn-accent" id="mirrorSideBtn">🪞 Miroir Gauche / Droite</button>
-          <div style="font-size:11px;color:var(--text-muted);">Astuce : glissez directement l'image sur le gabarit 2D pour la déplacer.</div>
+          <button class="btn btn-sm btn-accent" id="mirrorSideBtn">🪞 Dupliquer en Miroir</button>
+          <div style="font-size:11px;color:var(--text-muted);">Les modes Drap ferment automatiquement les espaces entre pare-chocs, capot, ailes, portières et bas de caisse.</div>
         </div>
       </section>
     </aside>

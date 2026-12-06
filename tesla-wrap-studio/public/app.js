@@ -120,6 +120,100 @@ function loadOfficialTemplate(url) {
   });
 }
 
+// --- Continuous Drape Engine (Mode Drap — ferme automatiquement les trous entre panneaux) ---
+function drawTopDrape(ctx, layer) {
+  const ox = layer.offsetX || 0;
+  const oy = layer.offsetY || 0;
+  const cx = 512 + ox;
+  const cy = 240 + oy;
+  const panels = [
+    // Front bumper (shifted +16px down to close the 16px UV gap to hood)
+    { clip: [245, 0, 534, 168], dx: 0, dy: 16 },
+    // Hood (exact hood island, keeps A-pillar roof rails clean)
+    { clip: [355, 168, 314, 240], dx: 0, dy: 0 },
+    // Trunk (exact trunk island)
+    { clip: [355, 678, 314, 212], dx: 0, dy: 0 },
+    // Rear bumper (shifted -10px up to close seam to trunk)
+    { clip: [245, 890, 534, 134], dx: 0, dy: -10 }
+  ];
+  for (const p of panels) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip[0], p.clip[1], p.clip[2], p.clip[3]);
+    ctx.clip();
+    ctx.translate(cx + p.dx, cy + p.dy);
+    ctx.rotate((layer.rotation * Math.PI) / 180);
+    ctx.scale(layer.scale * (layer.flipH ? -1 : 1), layer.scale * (layer.flipV ? -1 : 1));
+    ctx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
+    ctx.restore();
+  }
+}
+
+function drawSideDrape(ctx, layer, side, mirrorFlip = false) {
+  const isLeft = side === "left";
+  const ox = layer.offsetX || 0;
+  const oy = layer.offsetY || 0;
+  // On Left side: front->rear is +Y, top->bottom is -X. Base rotation +90° keeps image upright!
+  // On Right side: front->rear is +Y, top->bottom is +X. Base rotation -90° keeps image upright!
+  const cx = isLeft ? 128 - oy : 896 + oy;
+  const cy = 560 + (isLeft ? ox : -ox);
+  const baseRot = isLeft ? Math.PI / 2 : -Math.PI / 2;
+  const flipH = mirrorFlip ? !layer.flipH : layer.flipH;
+
+  const panels = isLeft
+    ? [
+        { clip: [0, 120, 250, 255], dx: 0, dy: 10 },   // Front fender -> closes 10px gap to front door
+        { clip: [70, 375, 180, 234], dx: 0, dy: 0 },   // Front door (reference)
+        { clip: [65, 609, 185, 224], dx: 0, dy: -8 },  // Rear door -> closes 8px gap
+        { clip: [0, 833, 250, 191], dx: 0, dy: -18 },  // Rear quarter -> closes 10px gap
+        { clip: [0, 375, 70, 458], dx: 14, dy: -4 }    // Rocker strip -> closes 14px horizontal gap to doors
+      ]
+    : [
+        { clip: [774, 120, 250, 255], dx: 0, dy: 10 },
+        { clip: [774, 375, 180, 234], dx: 0, dy: 0 },
+        { clip: [774, 609, 185, 224], dx: 0, dy: -8 },
+        { clip: [774, 833, 250, 191], dx: 0, dy: -18 },
+        { clip: [954, 375, 70, 458], dx: -14, dy: -4 }
+      ];
+
+  for (const p of panels) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip[0], p.clip[1], p.clip[2], p.clip[3]);
+    ctx.clip();
+    ctx.translate(cx + p.dx, cy + p.dy);
+    ctx.rotate(baseRot + (layer.rotation * Math.PI) / 180);
+    ctx.scale(layer.scale * (flipH ? -1 : 1), layer.scale * (layer.flipV ? -1 : 1));
+    ctx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
+    ctx.restore();
+  }
+}
+
+function drawLayerWithDrape(ctx, layer) {
+  const mode = layer.drapeMode || "free";
+  if (mode === "drape-top") {
+    drawTopDrape(ctx, layer);
+  } else if (mode === "drape-left") {
+    drawSideDrape(ctx, layer, "left", false);
+  } else if (mode === "drape-right") {
+    drawSideDrape(ctx, layer, "right", false);
+  } else if (mode === "drape-sides") {
+    drawSideDrape(ctx, layer, "left", false);
+    drawSideDrape(ctx, layer, "right", true);
+  } else if (mode === "drape-full") {
+    drawTopDrape(ctx, layer);
+    drawSideDrape(ctx, layer, "left", false);
+    drawSideDrape(ctx, layer, "right", true);
+  } else {
+    ctx.save();
+    ctx.translate(layer.x, layer.y);
+    ctx.rotate((layer.rotation * Math.PI) / 180);
+    ctx.scale(layer.scale * (layer.flipH ? -1 : 1), layer.scale * (layer.flipV ? -1 : 1));
+    ctx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
+    ctx.restore();
+  }
+}
+
 // --- Rendering ---
 function renderExportLayer() {
   exportCtx.clearRect(0, 0, SIZE, SIZE);
@@ -157,19 +251,11 @@ function renderExportLayer() {
     }
   }
 
-  // Image / Logo Layers
+  // Image / Logo Layers (with Continuous Drape Engine)
   if (state.showImages) {
     for (const layer of state.imageLayers) {
       if (!layer.visible) continue;
-      exportCtx.save();
-      exportCtx.translate(layer.x, layer.y);
-      exportCtx.rotate((layer.rotation * Math.PI) / 180);
-      exportCtx.scale(
-        layer.scale * (layer.flipH ? -1 : 1),
-        layer.scale * (layer.flipV ? -1 : 1)
-      );
-      exportCtx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
-      exportCtx.restore();
+      drawLayerWithDrape(exportCtx, layer);
     }
   }
 
@@ -209,9 +295,9 @@ function renderAll() {
     uvCtx.restore();
   }
 
-  // Draw selection frame for active image layer
+  // Draw selection frame for active image layer (in free mode)
   const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
-  if (sel && sel.visible && state.showImages) {
+  if (sel && sel.visible && state.showImages && (!sel.drapeMode || sel.drapeMode === "free")) {
     const w = sel.img.width * sel.scale;
     const h = sel.img.height * sel.scale;
     uvCtx.save();
@@ -332,9 +418,19 @@ function renderImageLayersList() {
   const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
   if (sel) {
     controls.classList.remove("hidden");
+    const mode = sel.drapeMode || "free";
+    document.querySelectorAll("#drapeModeGroup .pill-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.drape === mode);
+    });
     const pct = Math.round(sel.scale * 100);
     document.getElementById("imgScaleRange").value = pct;
     document.getElementById("imgScaleVal").textContent = `${pct}%`;
+    const ox = Math.round(sel.offsetX || 0);
+    const oy = Math.round(sel.offsetY || 0);
+    const oxEl = document.getElementById("imgOffsetXRange");
+    const oyEl = document.getElementById("imgOffsetYRange");
+    if (oxEl) { oxEl.value = ox; document.getElementById("imgOffsetXVal").textContent = `${ox}`; }
+    if (oyEl) { oyEl.value = oy; document.getElementById("imgOffsetYVal").textContent = `${oy}`; }
     document.getElementById("imgRotRange").value = sel.rotation;
     document.getElementById("imgRotVal").textContent = `${sel.rotation}°`;
   } else {
@@ -557,7 +653,22 @@ function bindEvents() {
     renderAll();
   });
 
-  // Image Upload
+  function computeFitScale(img, mode) {
+    if (mode === "drape-left" || mode === "drape-right" || mode === "drape-sides") {
+      // Fit cleanly across side height (~230px) & side length (~760px)
+      return Math.min(760 / img.width, 240 / img.height);
+    }
+    if (mode === "drape-top") {
+      // Fit cleanly across hood + front bumper (~440px wide, ~380px tall)
+      return Math.min(460 / img.width, 380 / img.height);
+    }
+    if (mode === "drape-full") {
+      return Math.min(760 / img.width, 460 / img.height);
+    }
+    return Math.min(0.45, 360 / Math.max(img.width, img.height));
+  }
+
+  // Image Upload (defaults to Continuous Drape mode so there are zero missing gaps!)
   document.getElementById("imageUploadInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -565,14 +676,17 @@ function bindEvents() {
     reader.onload = (ev) => {
       const img = new Image();
       img.onload = () => {
-        const fitScale = Math.min(0.45, 360 / Math.max(img.width, img.height));
+        const defaultMode = "drape-top";
         const layer = {
           id: Date.now() + Math.random(),
           name: file.name,
           img,
+          drapeMode: defaultMode,
           x: SIZE / 2,
           y: SIZE / 2,
-          scale: fitScale,
+          offsetX: 0,
+          offsetY: 0,
+          scale: computeFitScale(img, defaultMode),
           rotation: 0,
           flipH: false,
           flipV: false,
@@ -589,12 +703,43 @@ function bindEvents() {
     e.target.value = "";
   });
 
+  // Drape Mode Selector (Continuous Projection without template holes)
+  document.querySelectorAll("#drapeModeGroup .pill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+      if (!sel) return;
+      sel.drapeMode = btn.dataset.drape;
+      sel.offsetX = 0;
+      sel.offsetY = 0;
+      sel.rotation = 0;
+      sel.scale = computeFitScale(sel.img, sel.drapeMode);
+      renderImageLayersList();
+      renderAll();
+    });
+  });
+
   // Selected Image Transform Controls
   document.getElementById("imgScaleRange").addEventListener("input", (e) => {
     const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
     if (!sel) return;
     sel.scale = Number(e.target.value) / 100;
     document.getElementById("imgScaleVal").textContent = `${e.target.value}%`;
+    renderAll();
+  });
+
+  document.getElementById("imgOffsetXRange")?.addEventListener("input", (e) => {
+    const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+    if (!sel) return;
+    sel.offsetX = Number(e.target.value);
+    document.getElementById("imgOffsetXVal").textContent = `${sel.offsetX}`;
+    renderAll();
+  });
+
+  document.getElementById("imgOffsetYRange")?.addEventListener("input", (e) => {
+    const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+    if (!sel) return;
+    sel.offsetY = Number(e.target.value);
+    document.getElementById("imgOffsetYVal").textContent = `${sel.offsetY}`;
     renderAll();
   });
 
@@ -623,11 +768,24 @@ function bindEvents() {
   document.getElementById("mirrorSideBtn").addEventListener("click", () => {
     const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
     if (!sel) return;
+    if (sel.drapeMode === "drape-left") {
+      sel.drapeMode = "drape-sides";
+      renderImageLayersList();
+      renderAll();
+      return;
+    }
+    if (sel.drapeMode === "drape-right") {
+      sel.drapeMode = "drape-sides";
+      renderImageLayersList();
+      renderAll();
+      return;
+    }
     const mirrored = {
       ...sel,
       id: Date.now() + Math.random(),
       name: `${sel.name} (Miroir)`,
       x: SIZE - sel.x,
+      offsetX: -(sel.offsetX || 0),
       flipH: !sel.flipH,
       rotation: -sel.rotation
     };
@@ -637,7 +795,7 @@ function bindEvents() {
     renderAll();
   });
 
-  // Direct Canvas Dragging for selected image
+  // Direct Canvas Dragging for selected image (works in both Drape & Free modes)
   const getCanvasCoords = (evt) => {
     const rect = uvCanvas.getBoundingClientRect();
     return {
@@ -646,12 +804,23 @@ function bindEvents() {
     };
   };
 
+  let dragStartPt = { x: 0, y: 0 };
+  let dragStartLayer = { x: 0, y: 0, ox: 0, oy: 0 };
+
   uvCanvas.addEventListener("mousedown", (e) => {
     const pt = getCanvasCoords(e);
-    // Find topmost image under cursor
+    const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+    if (sel && sel.visible && sel.drapeMode && sel.drapeMode !== "free") {
+      dragging = true;
+      dragStartPt = pt;
+      dragStartLayer = { x: sel.x, y: sel.y, ox: sel.offsetX || 0, oy: sel.offsetY || 0 };
+      return;
+    }
+    // Free mode: find topmost image under cursor
     for (let i = state.imageLayers.length - 1; i >= 0; i--) {
       const l = state.imageLayers[i];
       if (!l.visible) continue;
+      if (l.drapeMode && l.drapeMode !== "free") continue;
       const hw = (l.img.width * l.scale) / 2;
       const hh = (l.img.height * l.scale) / 2;
       if (Math.abs(pt.x - l.x) <= Math.max(hw, 30) && Math.abs(pt.y - l.y) <= Math.max(hh, 30)) {
@@ -670,8 +839,24 @@ function bindEvents() {
     const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
     if (!sel) return;
     const pt = getCanvasCoords(e);
-    sel.x = pt.x - dragOffset.x;
-    sel.y = pt.y - dragOffset.y;
+    if (sel.drapeMode && sel.drapeMode !== "free") {
+      const dx = pt.x - dragStartPt.x;
+      const dy = pt.y - dragStartPt.y;
+      if (sel.drapeMode === "drape-left" || sel.drapeMode === "drape-sides") {
+        sel.offsetX = Math.round(dragStartLayer.ox + dy);
+        sel.offsetY = Math.round(dragStartLayer.oy - dx);
+      } else if (sel.drapeMode === "drape-right") {
+        sel.offsetX = Math.round(dragStartLayer.ox - dy);
+        sel.offsetY = Math.round(dragStartLayer.oy + dx);
+      } else {
+        sel.offsetX = Math.round(dragStartLayer.ox + dx);
+        sel.offsetY = Math.round(dragStartLayer.oy + dy);
+      }
+      renderImageLayersList();
+    } else {
+      sel.x = pt.x - dragOffset.x;
+      sel.y = pt.y - dragOffset.y;
+    }
     renderAll();
   });
 

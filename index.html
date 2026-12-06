@@ -729,9 +729,26 @@ input[type="range"] {
         </div>
 
         <div id="selectedImageControls" class="hidden" style="display:flex;flex-direction:column;gap:8px;margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
+          <div style="font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.5px;">🧥 Mode Drap (Continuité sans trous)</div>
+          <div class="pill-group" id="drapeModeGroup">
+            <button class="pill-btn" data-drape="drape-top" title="Continuité Pare-chocs avant ↔ Capot ↔ Coffre">🚗 Capot + Pare-chocs</button>
+            <button class="pill-btn" data-drape="drape-left" title="Image droite & continue sur tout le flanc gauche">⬅️ Flanc Gauche</button>
+            <button class="pill-btn" data-drape="drape-right" title="Image droite & continue sur tout le flanc droit">➡️ Flanc Droit</button>
+            <button class="pill-btn" data-drape="drape-sides" title="Image droite & continue en miroir sur les 2 flancs">🪞 2 Flancs Miroir</button>
+            <button class="pill-btn" data-drape="drape-full" title="Recouvre toute la carrosserie comme un drap continu">🌐 Voiture Complète</button>
+            <button class="pill-btn" data-drape="free" title="Placement libre manuel sur le gabarit UV 2D">✏️ Libre (UV 2D)</button>
+          </div>
           <div class="range-row">
-            <div class="range-label"><span>Taille</span><strong id="imgScaleVal">40%</strong></div>
-            <input type="range" id="imgScaleRange" min="5" max="180" value="40" />
+            <div class="range-label"><span>Taille / Zoom</span><strong id="imgScaleVal">40%</strong></div>
+            <input type="range" id="imgScaleRange" min="5" max="220" value="40" />
+          </div>
+          <div class="range-row">
+            <div class="range-label"><span>Décalage Horizontal</span><strong id="imgOffsetXVal">0</strong></div>
+            <input type="range" id="imgOffsetXRange" min="-400" max="400" value="0" />
+          </div>
+          <div class="range-row">
+            <div class="range-label"><span>Décalage Vertical</span><strong id="imgOffsetYVal">0</strong></div>
+            <input type="range" id="imgOffsetYRange" min="-400" max="400" value="0" />
           </div>
           <div class="range-row">
             <div class="range-label"><span>Rotation</span><strong id="imgRotVal">0°</strong></div>
@@ -741,8 +758,8 @@ input[type="range"] {
             <button class="pill-btn" id="flipHBtn">⇄ Symétrie H</button>
             <button class="pill-btn" id="flipVBtn">⇅ Symétrie V</button>
           </div>
-          <button class="btn btn-sm btn-accent" id="mirrorSideBtn">🪞 Miroir Gauche / Droite</button>
-          <div style="font-size:11px;color:var(--text-muted);">Astuce : glissez directement l'image sur le gabarit 2D pour la déplacer.</div>
+          <button class="btn btn-sm btn-accent" id="mirrorSideBtn">🪞 Dupliquer en Miroir</button>
+          <div style="font-size:11px;color:var(--text-muted);">Les modes Drap ferment automatiquement les espaces entre pare-chocs, capot, ailes, portières et bas de caisse.</div>
         </div>
       </section>
     </aside>
@@ -1599,42 +1616,45 @@ class Tesla3DPreview {
 
         positions.push(x, y, zFinal);
 
-        // Exact UV mapping to Tesla Model 3 official template.png (1024x1024)
+        // Exact continuous UV mapping to Tesla Model 3 official template.png (1024x1024)
         let u = 0.5;
         let v = 0.5;
         if (z < -1.92) {
-          // Front bumper (top center of template: u 0.30..0.70, v 0.85..0.96)
-          u = clamp(0.5 + (x / 1.85) * 0.40, 0.30, 0.70);
-          v = clamp(0.855 + ((y - 0.18) / 0.52) * 0.105, 0.855, 0.96);
+          // Front bumper: chin (y=0.18) -> top of PNG (v=0.965), hood seam (y=0.68) -> v=0.85
+          // Same horizontal scale as hood for 100% seamless continuity across the nose!
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.28, 0.72);
+          const yNorm = clamp((y - 0.18) / 0.50, 0, 1);
+          v = lerp(0.965, 0.85, yNorm);
         } else if (z > 1.98) {
-          // Rear bumper (bottom center of template: u 0.30..0.70, v 0.03..0.14)
-          u = clamp(0.5 + (x / 1.85) * 0.40, 0.30, 0.70);
-          v = clamp(0.03 + ((y - 0.20) / 0.72) * 0.11, 0.03, 0.14);
+          // Rear bumper: trunk seam (y=0.92) -> v=0.14, diffuser (y=0.20) -> v=0.025
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.28, 0.72);
+          const yNorm = clamp((y - 0.20) / 0.72, 0, 1);
+          v = lerp(0.025, 0.14, yNorm);
         } else if (a > 0.45) {
-          // Left & Right side panels (doors + front/rear fenders)
+          // Left & Right side panels (full height: rocker panel -> doors -> beltline)
           const zNorm = clamp((z + 2.25) / 4.50, 0, 1);
           const yNorm = clamp((y - 0.16) / 0.82, 0, 1);
-          v = lerp(0.83, 0.09, zNorm);
+          v = lerp(0.86, 0.05, zNorm);
           if (side < 0) {
-            // Left side (x < 0) -> template left wing (u 0.07..0.195)
-            u = lerp(0.07, 0.195, yNorm);
+            // Left side (x < 0) -> template left wing including rocker (u 0.025..0.205)
+            u = lerp(0.025, 0.205, yNorm);
           } else {
-            // Right side (x > 0) -> template right wing (u 0.93..0.805)
-            u = lerp(0.93, 0.805, yNorm);
+            // Right side (x > 0) -> template right wing including rocker (u 0.975..0.795)
+            u = lerp(0.975, 0.795, yNorm);
           }
         } else if (z <= -0.78) {
-          // Hood / Frunk (upper center island: u 0.38..0.62, v 0.62..0.82)
-          const zNorm = clamp((z + 2.15) / 1.37, 0, 1);
-          u = clamp(0.5 + (x / 1.55) * 0.25, 0.38, 0.62);
-          v = lerp(0.82, 0.62, zNorm);
+          // Hood / Frunk (upper center island: u 0.37..0.63, v 0.62..0.825)
+          const zNorm = clamp((z + 1.92) / 1.14, 0, 1);
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.37, 0.63);
+          v = lerp(0.825, 0.62, zNorm);
         } else if (z >= 1.35) {
-          // Trunk lid (lower center island: u 0.38..0.62, v 0.16..0.31)
-          const zNorm = clamp((z - 1.35) / 0.75, 0, 1);
-          u = clamp(0.5 + (x / 1.55) * 0.25, 0.38, 0.62);
-          v = lerp(0.31, 0.16, zNorm);
+          // Trunk lid (lower center island: u 0.37..0.63, v 0.16..0.32)
+          const zNorm = clamp((z - 1.35) / 0.63, 0, 1);
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.37, 0.63);
+          v = lerp(0.32, 0.16, zNorm);
         } else {
           // Under-glass cowl area (mapped safely inside hood edge)
-          u = clamp(0.5 + (x / 1.6) * 0.22, 0.39, 0.61);
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.38, 0.62);
           v = 0.64;
         }
         uvs.push(u, v);
@@ -2157,6 +2177,100 @@ function loadOfficialTemplate(url) {
   });
 }
 
+// --- Continuous Drape Engine (Mode Drap — ferme automatiquement les trous entre panneaux) ---
+function drawTopDrape(ctx, layer) {
+  const ox = layer.offsetX || 0;
+  const oy = layer.offsetY || 0;
+  const cx = 512 + ox;
+  const cy = 240 + oy;
+  const panels = [
+    // Front bumper (shifted +16px down to close the 16px UV gap to hood)
+    { clip: [245, 0, 534, 168], dx: 0, dy: 16 },
+    // Hood (exact hood island, keeps A-pillar roof rails clean)
+    { clip: [355, 168, 314, 240], dx: 0, dy: 0 },
+    // Trunk (exact trunk island)
+    { clip: [355, 678, 314, 212], dx: 0, dy: 0 },
+    // Rear bumper (shifted -10px up to close seam to trunk)
+    { clip: [245, 890, 534, 134], dx: 0, dy: -10 }
+  ];
+  for (const p of panels) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip[0], p.clip[1], p.clip[2], p.clip[3]);
+    ctx.clip();
+    ctx.translate(cx + p.dx, cy + p.dy);
+    ctx.rotate((layer.rotation * Math.PI) / 180);
+    ctx.scale(layer.scale * (layer.flipH ? -1 : 1), layer.scale * (layer.flipV ? -1 : 1));
+    ctx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
+    ctx.restore();
+  }
+}
+
+function drawSideDrape(ctx, layer, side, mirrorFlip = false) {
+  const isLeft = side === "left";
+  const ox = layer.offsetX || 0;
+  const oy = layer.offsetY || 0;
+  // On Left side: front->rear is +Y, top->bottom is -X. Base rotation +90° keeps image upright!
+  // On Right side: front->rear is +Y, top->bottom is +X. Base rotation -90° keeps image upright!
+  const cx = isLeft ? 128 - oy : 896 + oy;
+  const cy = 560 + (isLeft ? ox : -ox);
+  const baseRot = isLeft ? Math.PI / 2 : -Math.PI / 2;
+  const flipH = mirrorFlip ? !layer.flipH : layer.flipH;
+
+  const panels = isLeft
+    ? [
+        { clip: [0, 120, 250, 255], dx: 0, dy: 10 },   // Front fender -> closes 10px gap to front door
+        { clip: [70, 375, 180, 234], dx: 0, dy: 0 },   // Front door (reference)
+        { clip: [65, 609, 185, 224], dx: 0, dy: -8 },  // Rear door -> closes 8px gap
+        { clip: [0, 833, 250, 191], dx: 0, dy: -18 },  // Rear quarter -> closes 10px gap
+        { clip: [0, 375, 70, 458], dx: 14, dy: -4 }    // Rocker strip -> closes 14px horizontal gap to doors
+      ]
+    : [
+        { clip: [774, 120, 250, 255], dx: 0, dy: 10 },
+        { clip: [774, 375, 180, 234], dx: 0, dy: 0 },
+        { clip: [774, 609, 185, 224], dx: 0, dy: -8 },
+        { clip: [774, 833, 250, 191], dx: 0, dy: -18 },
+        { clip: [954, 375, 70, 458], dx: -14, dy: -4 }
+      ];
+
+  for (const p of panels) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.clip[0], p.clip[1], p.clip[2], p.clip[3]);
+    ctx.clip();
+    ctx.translate(cx + p.dx, cy + p.dy);
+    ctx.rotate(baseRot + (layer.rotation * Math.PI) / 180);
+    ctx.scale(layer.scale * (flipH ? -1 : 1), layer.scale * (layer.flipV ? -1 : 1));
+    ctx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
+    ctx.restore();
+  }
+}
+
+function drawLayerWithDrape(ctx, layer) {
+  const mode = layer.drapeMode || "free";
+  if (mode === "drape-top") {
+    drawTopDrape(ctx, layer);
+  } else if (mode === "drape-left") {
+    drawSideDrape(ctx, layer, "left", false);
+  } else if (mode === "drape-right") {
+    drawSideDrape(ctx, layer, "right", false);
+  } else if (mode === "drape-sides") {
+    drawSideDrape(ctx, layer, "left", false);
+    drawSideDrape(ctx, layer, "right", true);
+  } else if (mode === "drape-full") {
+    drawTopDrape(ctx, layer);
+    drawSideDrape(ctx, layer, "left", false);
+    drawSideDrape(ctx, layer, "right", true);
+  } else {
+    ctx.save();
+    ctx.translate(layer.x, layer.y);
+    ctx.rotate((layer.rotation * Math.PI) / 180);
+    ctx.scale(layer.scale * (layer.flipH ? -1 : 1), layer.scale * (layer.flipV ? -1 : 1));
+    ctx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
+    ctx.restore();
+  }
+}
+
 // --- Rendering ---
 function renderExportLayer() {
   exportCtx.clearRect(0, 0, SIZE, SIZE);
@@ -2194,19 +2308,11 @@ function renderExportLayer() {
     }
   }
 
-  // Image / Logo Layers
+  // Image / Logo Layers (with Continuous Drape Engine)
   if (state.showImages) {
     for (const layer of state.imageLayers) {
       if (!layer.visible) continue;
-      exportCtx.save();
-      exportCtx.translate(layer.x, layer.y);
-      exportCtx.rotate((layer.rotation * Math.PI) / 180);
-      exportCtx.scale(
-        layer.scale * (layer.flipH ? -1 : 1),
-        layer.scale * (layer.flipV ? -1 : 1)
-      );
-      exportCtx.drawImage(layer.img, -layer.img.width / 2, -layer.img.height / 2);
-      exportCtx.restore();
+      drawLayerWithDrape(exportCtx, layer);
     }
   }
 
@@ -2246,9 +2352,9 @@ function renderAll() {
     uvCtx.restore();
   }
 
-  // Draw selection frame for active image layer
+  // Draw selection frame for active image layer (in free mode)
   const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
-  if (sel && sel.visible && state.showImages) {
+  if (sel && sel.visible && state.showImages && (!sel.drapeMode || sel.drapeMode === "free")) {
     const w = sel.img.width * sel.scale;
     const h = sel.img.height * sel.scale;
     uvCtx.save();
@@ -2369,9 +2475,19 @@ function renderImageLayersList() {
   const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
   if (sel) {
     controls.classList.remove("hidden");
+    const mode = sel.drapeMode || "free";
+    document.querySelectorAll("#drapeModeGroup .pill-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.drape === mode);
+    });
     const pct = Math.round(sel.scale * 100);
     document.getElementById("imgScaleRange").value = pct;
     document.getElementById("imgScaleVal").textContent = `${pct}%`;
+    const ox = Math.round(sel.offsetX || 0);
+    const oy = Math.round(sel.offsetY || 0);
+    const oxEl = document.getElementById("imgOffsetXRange");
+    const oyEl = document.getElementById("imgOffsetYRange");
+    if (oxEl) { oxEl.value = ox; document.getElementById("imgOffsetXVal").textContent = `${ox}`; }
+    if (oyEl) { oyEl.value = oy; document.getElementById("imgOffsetYVal").textContent = `${oy}`; }
     document.getElementById("imgRotRange").value = sel.rotation;
     document.getElementById("imgRotVal").textContent = `${sel.rotation}°`;
   } else {
@@ -2594,7 +2710,22 @@ function bindEvents() {
     renderAll();
   });
 
-  // Image Upload
+  function computeFitScale(img, mode) {
+    if (mode === "drape-left" || mode === "drape-right" || mode === "drape-sides") {
+      // Fit cleanly across side height (~230px) & side length (~760px)
+      return Math.min(760 / img.width, 240 / img.height);
+    }
+    if (mode === "drape-top") {
+      // Fit cleanly across hood + front bumper (~440px wide, ~380px tall)
+      return Math.min(460 / img.width, 380 / img.height);
+    }
+    if (mode === "drape-full") {
+      return Math.min(760 / img.width, 460 / img.height);
+    }
+    return Math.min(0.45, 360 / Math.max(img.width, img.height));
+  }
+
+  // Image Upload (defaults to Continuous Drape mode so there are zero missing gaps!)
   document.getElementById("imageUploadInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2602,14 +2733,17 @@ function bindEvents() {
     reader.onload = (ev) => {
       const img = new Image();
       img.onload = () => {
-        const fitScale = Math.min(0.45, 360 / Math.max(img.width, img.height));
+        const defaultMode = "drape-top";
         const layer = {
           id: Date.now() + Math.random(),
           name: file.name,
           img,
+          drapeMode: defaultMode,
           x: SIZE / 2,
           y: SIZE / 2,
-          scale: fitScale,
+          offsetX: 0,
+          offsetY: 0,
+          scale: computeFitScale(img, defaultMode),
           rotation: 0,
           flipH: false,
           flipV: false,
@@ -2626,12 +2760,43 @@ function bindEvents() {
     e.target.value = "";
   });
 
+  // Drape Mode Selector (Continuous Projection without template holes)
+  document.querySelectorAll("#drapeModeGroup .pill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+      if (!sel) return;
+      sel.drapeMode = btn.dataset.drape;
+      sel.offsetX = 0;
+      sel.offsetY = 0;
+      sel.rotation = 0;
+      sel.scale = computeFitScale(sel.img, sel.drapeMode);
+      renderImageLayersList();
+      renderAll();
+    });
+  });
+
   // Selected Image Transform Controls
   document.getElementById("imgScaleRange").addEventListener("input", (e) => {
     const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
     if (!sel) return;
     sel.scale = Number(e.target.value) / 100;
     document.getElementById("imgScaleVal").textContent = `${e.target.value}%`;
+    renderAll();
+  });
+
+  document.getElementById("imgOffsetXRange")?.addEventListener("input", (e) => {
+    const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+    if (!sel) return;
+    sel.offsetX = Number(e.target.value);
+    document.getElementById("imgOffsetXVal").textContent = `${sel.offsetX}`;
+    renderAll();
+  });
+
+  document.getElementById("imgOffsetYRange")?.addEventListener("input", (e) => {
+    const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+    if (!sel) return;
+    sel.offsetY = Number(e.target.value);
+    document.getElementById("imgOffsetYVal").textContent = `${sel.offsetY}`;
     renderAll();
   });
 
@@ -2660,11 +2825,24 @@ function bindEvents() {
   document.getElementById("mirrorSideBtn").addEventListener("click", () => {
     const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
     if (!sel) return;
+    if (sel.drapeMode === "drape-left") {
+      sel.drapeMode = "drape-sides";
+      renderImageLayersList();
+      renderAll();
+      return;
+    }
+    if (sel.drapeMode === "drape-right") {
+      sel.drapeMode = "drape-sides";
+      renderImageLayersList();
+      renderAll();
+      return;
+    }
     const mirrored = {
       ...sel,
       id: Date.now() + Math.random(),
       name: `${sel.name} (Miroir)`,
       x: SIZE - sel.x,
+      offsetX: -(sel.offsetX || 0),
       flipH: !sel.flipH,
       rotation: -sel.rotation
     };
@@ -2674,7 +2852,7 @@ function bindEvents() {
     renderAll();
   });
 
-  // Direct Canvas Dragging for selected image
+  // Direct Canvas Dragging for selected image (works in both Drape & Free modes)
   const getCanvasCoords = (evt) => {
     const rect = uvCanvas.getBoundingClientRect();
     return {
@@ -2683,12 +2861,23 @@ function bindEvents() {
     };
   };
 
+  let dragStartPt = { x: 0, y: 0 };
+  let dragStartLayer = { x: 0, y: 0, ox: 0, oy: 0 };
+
   uvCanvas.addEventListener("mousedown", (e) => {
     const pt = getCanvasCoords(e);
-    // Find topmost image under cursor
+    const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
+    if (sel && sel.visible && sel.drapeMode && sel.drapeMode !== "free") {
+      dragging = true;
+      dragStartPt = pt;
+      dragStartLayer = { x: sel.x, y: sel.y, ox: sel.offsetX || 0, oy: sel.offsetY || 0 };
+      return;
+    }
+    // Free mode: find topmost image under cursor
     for (let i = state.imageLayers.length - 1; i >= 0; i--) {
       const l = state.imageLayers[i];
       if (!l.visible) continue;
+      if (l.drapeMode && l.drapeMode !== "free") continue;
       const hw = (l.img.width * l.scale) / 2;
       const hh = (l.img.height * l.scale) / 2;
       if (Math.abs(pt.x - l.x) <= Math.max(hw, 30) && Math.abs(pt.y - l.y) <= Math.max(hh, 30)) {
@@ -2707,8 +2896,24 @@ function bindEvents() {
     const sel = state.imageLayers.find((l) => l.id === state.selectedLayerId);
     if (!sel) return;
     const pt = getCanvasCoords(e);
-    sel.x = pt.x - dragOffset.x;
-    sel.y = pt.y - dragOffset.y;
+    if (sel.drapeMode && sel.drapeMode !== "free") {
+      const dx = pt.x - dragStartPt.x;
+      const dy = pt.y - dragStartPt.y;
+      if (sel.drapeMode === "drape-left" || sel.drapeMode === "drape-sides") {
+        sel.offsetX = Math.round(dragStartLayer.ox + dy);
+        sel.offsetY = Math.round(dragStartLayer.oy - dx);
+      } else if (sel.drapeMode === "drape-right") {
+        sel.offsetX = Math.round(dragStartLayer.ox - dy);
+        sel.offsetY = Math.round(dragStartLayer.oy + dx);
+      } else {
+        sel.offsetX = Math.round(dragStartLayer.ox + dx);
+        sel.offsetY = Math.round(dragStartLayer.oy + dy);
+      }
+      renderImageLayersList();
+    } else {
+      sel.x = pt.x - dragOffset.x;
+      sel.y = pt.y - dragOffset.y;
+    }
     renderAll();
   });
 

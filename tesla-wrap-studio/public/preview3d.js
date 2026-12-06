@@ -273,42 +273,45 @@ export class Tesla3DPreview {
 
         positions.push(x, y, zFinal);
 
-        // Exact UV mapping to Tesla Model 3 official template.png (1024x1024)
+        // Exact continuous UV mapping to Tesla Model 3 official template.png (1024x1024)
         let u = 0.5;
         let v = 0.5;
         if (z < -1.92) {
-          // Front bumper (top center of template: u 0.30..0.70, v 0.85..0.96)
-          u = clamp(0.5 + (x / 1.85) * 0.40, 0.30, 0.70);
-          v = clamp(0.855 + ((y - 0.18) / 0.52) * 0.105, 0.855, 0.96);
+          // Front bumper: chin (y=0.18) -> top of PNG (v=0.965), hood seam (y=0.68) -> v=0.85
+          // Same horizontal scale as hood for 100% seamless continuity across the nose!
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.28, 0.72);
+          const yNorm = clamp((y - 0.18) / 0.50, 0, 1);
+          v = lerp(0.965, 0.85, yNorm);
         } else if (z > 1.98) {
-          // Rear bumper (bottom center of template: u 0.30..0.70, v 0.03..0.14)
-          u = clamp(0.5 + (x / 1.85) * 0.40, 0.30, 0.70);
-          v = clamp(0.03 + ((y - 0.20) / 0.72) * 0.11, 0.03, 0.14);
+          // Rear bumper: trunk seam (y=0.92) -> v=0.14, diffuser (y=0.20) -> v=0.025
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.28, 0.72);
+          const yNorm = clamp((y - 0.20) / 0.72, 0, 1);
+          v = lerp(0.025, 0.14, yNorm);
         } else if (a > 0.45) {
-          // Left & Right side panels (doors + front/rear fenders)
+          // Left & Right side panels (full height: rocker panel -> doors -> beltline)
           const zNorm = clamp((z + 2.25) / 4.50, 0, 1);
           const yNorm = clamp((y - 0.16) / 0.82, 0, 1);
-          v = lerp(0.83, 0.09, zNorm);
+          v = lerp(0.86, 0.05, zNorm);
           if (side < 0) {
-            // Left side (x < 0) -> template left wing (u 0.07..0.195)
-            u = lerp(0.07, 0.195, yNorm);
+            // Left side (x < 0) -> template left wing including rocker (u 0.025..0.205)
+            u = lerp(0.025, 0.205, yNorm);
           } else {
-            // Right side (x > 0) -> template right wing (u 0.93..0.805)
-            u = lerp(0.93, 0.805, yNorm);
+            // Right side (x > 0) -> template right wing including rocker (u 0.975..0.795)
+            u = lerp(0.975, 0.795, yNorm);
           }
         } else if (z <= -0.78) {
-          // Hood / Frunk (upper center island: u 0.38..0.62, v 0.62..0.82)
-          const zNorm = clamp((z + 2.15) / 1.37, 0, 1);
-          u = clamp(0.5 + (x / 1.55) * 0.25, 0.38, 0.62);
-          v = lerp(0.82, 0.62, zNorm);
+          // Hood / Frunk (upper center island: u 0.37..0.63, v 0.62..0.825)
+          const zNorm = clamp((z + 1.92) / 1.14, 0, 1);
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.37, 0.63);
+          v = lerp(0.825, 0.62, zNorm);
         } else if (z >= 1.35) {
-          // Trunk lid (lower center island: u 0.38..0.62, v 0.16..0.31)
-          const zNorm = clamp((z - 1.35) / 0.75, 0, 1);
-          u = clamp(0.5 + (x / 1.55) * 0.25, 0.38, 0.62);
-          v = lerp(0.31, 0.16, zNorm);
+          // Trunk lid (lower center island: u 0.37..0.63, v 0.16..0.32)
+          const zNorm = clamp((z - 1.35) / 0.63, 0, 1);
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.37, 0.63);
+          v = lerp(0.32, 0.16, zNorm);
         } else {
           // Under-glass cowl area (mapped safely inside hood edge)
-          u = clamp(0.5 + (x / 1.6) * 0.22, 0.39, 0.61);
+          u = clamp(0.5 + (x / 1.55) * 0.25, 0.38, 0.62);
           v = 0.64;
         }
         uvs.push(u, v);
