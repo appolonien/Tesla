@@ -120,6 +120,9 @@ class StudioHandler(SimpleHTTPRequestHandler):
         if path == "/assets/vehicle_image.png":
             return self._serve_file(CUSTOM_WRAPS_DIR / DEFAULT_MODEL / "vehicle_image.png", "image/png")
 
+        if path == "/assets/tesla_model_3.glb":
+            return self._serve_file(REPO_ROOT / "assets" / "tesla_model_3.glb", "model/gltf-binary")
+
         if path.startswith("/assets/examples/"):
             fname = os.path.basename(path)
             return self._serve_file(CUSTOM_WRAPS_DIR / DEFAULT_MODEL / "example" / fname, "image/png")
